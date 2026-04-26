@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gallery Manager - Hazra Computer</title>
+    <link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="sidebar-header">Hazra Admin</div>
+        <nav class="sidebar-nav">
+            <a href="dashboard.html" class="nav-item">Dashboard</a>
+            <a href="media.html" class="nav-item">Media Manager</a>
+            <a href="gallery.html" class="nav-item active">Gallery</a>
+        </nav>
+        <div class="sidebar-footer">
+            <button id="logoutBtn" class="btn btn-danger" style="width: 100%;">Logout</button>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <header class="topbar">
+            <h2>Gallery Manager</h2>
+            <button id="addGalleryBtn" class="btn btn-primary">Add Gallery Item</button>
+        </header>
+
+        <div class="content-wrapper">
+            <div id="galleryGrid" class="media-grid">
+                <!-- Loaded dynamically -->
+            </div>
+        </div>
+    </main>
+
+    <!-- Upload Modal -->
+    <div id="uploadModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>Add to Gallery</h3>
+                <button class="close-btn" onclick="closeModal()">&times;</button>
+            </div>
+            <form id="uploadForm">
+                <div class="form-group">
+                    <label>Title / Name</label>
+                    <input type="text" id="gTitle" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label>Category</label>
+                    <select id="gCategory" class="form-control" required>
+                        <option value="CCTV Installation">CCTV Installation</option>
+                        <option value="Networking">Networking</option>
+                        <option value="Office Setup">Office Setup</option>
+                        <option value="Computer Repair">Computer Repair</option>
+                        <option value="Miscellaneous">Miscellaneous</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Media Type</label>
+                    <select id="gType" class="form-control">
+                        <option value="image">Image</option>
+                        <option value="video">Video</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Select File</label>
+                    <input type="file" id="gFile" class="form-control" required>
+                </div>
+                <button type="submit" class="btn btn-primary" id="submitBtn">Upload</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/admin.js"></script>
+    <script>
+        const modal = document.getElementById('uploadModal');
+        
+        document.getElementById('addGalleryBtn').addEventListener('click', () => {
+            modal.classList.add('active');
+        });
+
+        function closeModal() {
+            modal.classList.remove('active');
+            document.getElementById('uploadForm').reset();
+        }
+
+        document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('submitBtn');
+            btn.disabled = true;
+            btn.textContent = 'Uploading...';
+
+            const formData = new FormData();
+            formData.append('title', document.getElementById('gTitle').value);
+            formData.append('category', document.getElementById('gCategory').value);
+            formData.append('type', document.getElementById('gType').value);
+            formData.append('file', document.getElementById('gFile').files[0]);
+
+            try {
+                await apiCall('/gallery/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                closeModal();
+                loadGallery();
+            } catch (err) { }
+            finally {
+                btn.disabled = false;
+                btn.textContent = 'Upload';
+            }
+        });
+
+        async function deleteItem(id) {
+            if(!confirm('Delete this gallery item?')) return;
+            try {
+                await apiCall(`/gallery/${id}`, { method: 'DELETE' });
+                loadGallery();
+            } catch(e) {}
+        }
+
+        async function loadGallery() {
+            try {
+                const data = await apiCall('/gallery');
+                const grid = document.getElementById('galleryGrid');
+                grid.innerHTML = '';
+                
+                data.forEach(m => {
+                    const card = document.createElement('div');
+                    card.className = 'media-card';
+                    
+                    const mediaHtml = m.type === 'video' 
+                        ? `<video src="${m.path}" muted loop controls></video>`
+                        : `<img src="${m.path}" alt="${m.title}">`;
+
+                    card.innerHTML = `
+                        <div class="media-preview">${mediaHtml}</div>
+                        <div class="media-info">
+                            <div class="media-tag">${m.title}</div>
+                            <div class="media-path">${m.category} <span style="float:right">${m.type}</span></div>
+                            <button onclick="deleteItem('${m._id}')" class="btn btn-danger btn-sm" style="width:100%; padding: 0.5rem">Delete</button>
+                        </div>
+                    `;
+                    grid.appendChild(card);
+                });
+            } catch (e) {}
+        }
+
+        loadGallery();
+    </script>
+</body>
+</html>

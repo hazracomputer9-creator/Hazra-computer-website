@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Media Manager - Hazra Computer</title>
+    <link rel="stylesheet" href="css/admin.css">
+    <style>
+        .media-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 1.5rem;
+            padding: 1rem 0;
+        }
+        .media-card {
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            border: 1px solid #eee;
+            transition: transform 0.2s;
+        }
+        .media-card:hover {
+            transform: translateY(-4px);
+        }
+        .media-preview {
+            height: 180px;
+            background: #f8f9fa;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+        .media-preview img, .media-preview video {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+        .media-info {
+            padding: 1rem;
+        }
+        .media-key {
+            font-weight: bold;
+            font-size: 1rem;
+            margin-bottom: 0.5rem;
+            word-break: break-all;
+            color: #333;
+        }
+        .media-url {
+            font-size: 0.75rem;
+            color: #666;
+            margin-bottom: 1rem;
+            word-break: break-all;
+            background: #f1f3f5;
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+        }
+        .media-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+        .btn-sm {
+            padding: 0.4rem 0.8rem;
+            font-size: 0.85rem;
+            flex: 1;
+        }
+    </style>
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="sidebar-header">Hazra Admin</div>
+        <nav class="sidebar-nav">
+            <a href="dashboard.html" class="nav-item">Dashboard</a>
+            <a href="media.html" class="nav-item active">Media Manager</a>
+            <a href="gallery.html" class="nav-item">Gallery</a>
+        </nav>
+        <div class="sidebar-footer">
+            <button id="logoutBtn" class="btn btn-danger" style="width: 100%;">Logout</button>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <header class="topbar">
+            <h2>Website Media Integration</h2>
+            <button id="addMediaBtn" class="btn btn-primary">Add New Media Case</button>
+        </header>
+
+        <div class="content-wrapper">
+            <div class="alert alert-info">
+                <strong>Manage All Website Images:</strong> Below you can see all images identified in the website. You can replace them to update the live site instantly.
+            </div>
+            <div id="mediaGrid" class="media-grid">
+                <!-- Loaded dynamically -->
+            </div>
+        </div>
+    </main>
+
+    <!-- Upload Modal -->
+    <div id="uploadModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="modalTitle">Upload / Replace Media</h3>
+                <button class="close-btn" onclick="closeModal()">&times;</button>
+            </div>
+            <form id="uploadForm">
+                <div class="form-group">
+                    <label>Unique Key (e.g., logo, hero-banner, service-1)</label>
+                    <input type="text" id="mediaKey" class="form-control" required placeholder="Identifier used in data-key">
+                    <small class="text-muted">Important: This must match the <code>data-key</code> in your HTML.</small>
+                </div>
+                <div class="form-group">
+                    <label>Media Type</label>
+                    <select id="mediaType" class="form-control">
+                        <option value="image">Image (JPG, PNG, WEBP)</option>
+                        <option value="video">Video (MP4, WEBM)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Select File</label>
+                    <input type="file" id="mediaFile" class="form-control" required>
+                </div>
+                <button type="submit" class="btn btn-primary" id="submitBtn">Save Changes</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/admin.js"></script>
+    <script>
+        const modal = document.getElementById('uploadModal');
+        
+        document.getElementById('addMediaBtn').addEventListener('click', () => {
+            document.getElementById('modalTitle').innerText = 'Add New Media Mapping';
+            document.getElementById('mediaKey').readOnly = false;
+            modal.classList.add('active');
+        });
+
+        function closeModal() {
+            modal.classList.remove('active');
+            document.getElementById('uploadForm').reset();
+            document.getElementById('mediaKey').readOnly = false;
+        }
+
+        async function deleteMedia(key) {
+            if (!confirm(`Are you sure you want to delete "${key}"? This will remove the mapping and revert the image to its original source.`)) return;
+            try {
+                await apiCall(`/media/${key}`, { method: 'DELETE' });
+                loadMedia();
+            } catch (err) {}
+        }
+
+        function openReplaceModal(key, type) {
+            document.getElementById('modalTitle').innerText = `Replace: ${key}`;
+            document.getElementById('mediaKey').value = key;
+            document.getElementById('mediaKey').readOnly = true;
+            document.getElementById('mediaType').value = type;
+            modal.classList.add('active');
+        }
+
+        document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('submitBtn');
+            btn.disabled = true;
+            btn.textContent = 'Processing...';
+
+            const formData = new FormData();
+            formData.append('key', document.getElementById('mediaKey').value);
+            formData.append('type', document.getElementById('mediaType').value);
+            formData.append('file', document.getElementById('mediaFile').files[0]);
+
+            try {
+                await apiCall('/media/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                closeModal();
+                loadMedia();
+            } catch (err) { }
+            finally {
+                btn.disabled = false;
+                btn.textContent = 'Save Changes';
+            }
+        });
+
+        async function loadMedia() {
+            try {
+                const data = await apiCall('/media');
+                const grid = document.getElementById('mediaGrid');
+                grid.innerHTML = '';
+                
+                // Sort by key for easier browsing
+                const sortedList = (data.list || []).sort((a,b) => a.key.localeCompare(b.key));
+
+                sortedList.forEach(m => {
+                    const card = document.createElement('div');
+                    card.className = 'media-card';
+                    
+                    const mediaHtml = m.type === 'video' 
+                        ? `<video src="${m.url}" muted loop autoplay></video>`
+                        : `<img src="${m.url}" alt="${m.key}">`;
+
+                    card.innerHTML = `
+                        <div class="media-preview">${mediaHtml}</div>
+                        <div class="media-info">
+                            <div class="media-key">${m.key}</div>
+                            <div class="media-url">${m.url}</div>
+                            <div class="media-actions">
+                                <button onclick="openReplaceModal('${m.key}', '${m.type}')" class="btn btn-primary btn-sm">Replace</button>
+                                <button onclick="deleteMedia('${m.key}')" class="btn btn-danger btn-sm">Delete</button>
+                            </div>
+                        </div>
+                    `;
+                    grid.appendChild(card);
+                });
+            } catch (e) {}
+        }
+
+        loadMedia();
+    </script>
+</body>
+</html>

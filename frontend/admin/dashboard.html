@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Hazra Computer</title>
+    <link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            Hazra Admin
+        </div>
+        <nav class="sidebar-nav">
+            <a href="dashboard.html" class="nav-item active">Dashboard</a>
+            <a href="media.html" class="nav-item">Media Manager</a>
+            <a href="gallery.html" class="nav-item">Gallery</a>
+        </nav>
+        <div class="sidebar-footer">
+            <button id="logoutBtn" class="btn btn-danger" style="width: 100%;">Logout</button>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <header class="topbar">
+            <h2>Dashboard Overview</h2>
+        </header>
+
+        <div class="content-wrapper">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-title">Total Images Replaced</div>
+                    <div class="stat-value" id="totalImages">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-title">Video Elements</div>
+                    <div class="stat-value" id="totalVideos">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-title">Gallery Size</div>
+                    <div class="stat-value" id="totalUploads">0</div>
+                </div>
+            </div>
+            
+            <div style="background: var(--card-bg); padding: 1.5rem; border-radius: 0.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+                <h3>Welcome!</h3>
+                <p style="margin-top: 1rem; color: var(--text-muted);">
+                    Use the <strong>Media Manager</strong> to dynamically replace website images like logos, background banners, and service icons.<br>
+                    Use the <strong>Gallery</strong> to manage the display gallery page contents.
+                </p>
+            </div>
+        </div>
+    </main>
+
+    <script src="js/admin.js"></script>
+    <script>
+        async function loadStats() {
+            try {
+                const stats = await apiCall('/stats');
+                document.getElementById('totalImages').textContent = stats.totalImages;
+                document.getElementById('totalVideos').textContent = stats.totalVideos;
+                document.getElementById('totalUploads').textContent = stats.totalUploads;
+            } catch(e) {}
+        }
+        loadStats();
+    </script>
+</body>
+</html>

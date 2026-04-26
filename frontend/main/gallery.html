@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gallery - Hazra Computer</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="icon" type="image/png" href="assets/favicon-round.png">
+    <script src="dynamic-loader.js" defer></script>
+    <style>
+        .gallery-nav {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+        }
+        .gallery-nav button {
+            padding: 0.5rem 1.5rem;
+            border: 2px solid var(--primary);
+            background: transparent;
+            color: var(--primary);
+            border-radius: 2rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+        .gallery-nav button.active, .gallery-nav button:hover {
+            background: var(--primary);
+            color: white;
+        }
+        
+        .gallery-view-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 1.5rem;
+        }
+        .gallery-view-item {
+            position: relative;
+            border-radius: 0.5rem;
+            overflow: hidden;
+            background: #eee;
+            aspect-ratio: 4/3;
+            cursor: pointer;
+        }
+        .gallery-view-item img, .gallery-view-item video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.3s;
+        }
+        .gallery-view-item:hover img {
+            transform: scale(1.05);
+        }
+        .gallery-view-overlay {
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            background: linear-gradient(transparent, rgba(0,0,0,0.8));
+            padding: 1.5rem 1rem 1rem;
+            color: white;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .gallery-view-item:hover .gallery-view-overlay {
+            opacity: 1;
+        }
+        
+        /* Lightbox */
+        .lightbox {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0; pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        .lightbox.active {
+            opacity: 1; pointer-events: auto;
+        }
+        .lightbox-content {
+            max-width: 90%;
+            max-height: 90vh;
+        }
+        .lightbox-close {
+            position: absolute;
+            top: 1rem; right: 2rem;
+            color: white;
+            font-size: 2rem;
+            background: none; border: none; cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <header class="site-header">
+        <div class="container">
+            <div class="header-inner"><a href="index.html" class="logo-link"><img data-key="logo" src="assets/logo.png"
+                        alt="Hazra Computer Logo" class="logo-img">
+                    <div class="logo-text"><span class="logo-name">Hazra Computer</span><span class="logo-tagline">Sales
+                            & Services</span></div>
+                </a>
+                <nav class="desktop-nav"><a href="index.html" class="nav-link">Home</a><a href="about.html"
+                        class="nav-link">About Us</a><a href="services.html" class="nav-link">Services</a><a
+                        href="products.html" class="nav-link">Products</a><a href="gallery.html" class="nav-link">Gallery</a><a href="index.html#cyber-cafe"
+                        class="nav-link">Cyber Cafe</a><a href="why-choose-us.html" class="nav-link">Why Choose Us</a><a
+                        href="contact.html" class="nav-link">Contact</a></nav>
+                <div class="header-cta"><a href="tel:+919748387179" class="btn btn-accent btn-md">Call Now</a></div>
+                <button id="mobile-menu-btn" class="mobile-menu-btn" aria-label="Toggle menu">Menu</button>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <section class="page-hero">
+            <div class="container">
+                <h1>Our Gallery</h1>
+                <p>আমাদের কাজ এবং সফল প্রকল্পসমূহ</p>
+            </div>
+        </section>
+
+        <section class="section">
+            <div class="container">
+                <div class="gallery-nav" id="categoryNav">
+                    <button class="active" onclick="fetchGallery('All')">All</button>
+                    <button onclick="fetchGallery('CCTV Installation')">CCTV Installation</button>
+                    <button onclick="fetchGallery('Networking')">Networking</button>
+                    <button onclick="fetchGallery('Office Setup')">Office Setup</button>
+                    <button onclick="fetchGallery('Computer Repair')">Computer Repair</button>
+                    <button onclick="fetchGallery('Miscellaneous')">Miscellaneous</button>
+                </div>
+                
+                <div class="gallery-view-grid" id="galleryGrid">
+                    <!-- Gallery items loaded here -->
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Lightbox -->
+    <div class="lightbox" id="lightbox">
+        <button class="lightbox-close" onclick="closeLightbox()">&times;</button>
+        <div id="lightboxContainer" style="display:flex;justify-content:center;align-items:center;"></div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="site-footer">
+        <div class="container">
+            <div class="footer-bottom-inner" style="color:white; text-align:center; padding: 2rem 0;">
+                <p>&copy; <span id="current-year">2025</span> Hazra Computer. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="script.js"></script>
+    <script>
+        async function fetchGallery(category = 'All') {
+            // Update active button
+            document.querySelectorAll('#categoryNav button').forEach(btn => {
+                btn.classList.remove('active');
+                if(btn.textContent === category) btn.classList.add('active');
+            });
+
+            try {
+                const res = await fetch(`/api/gallery?category=${category}`);
+                const items = await res.json();
+                
+                const grid = document.getElementById('galleryGrid');
+                grid.innerHTML = '';
+                
+                if(items.length === 0) {
+                    grid.innerHTML = '<p style="grid-column: 1/-1; text-align:center;">No items found in this category.</p>';
+                    return;
+                }
+
+                items.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = 'gallery-view-item';
+                    
+                    const media = item.type === 'video' 
+                        ? `<video src="${item.path}" style="pointer-events:none"></video>`
+                        : `<img src="${item.path}" alt="${item.title}">`;
+                        
+                    div.innerHTML = `
+                        ${media}
+                        <div class="gallery-view-overlay">
+                            <h4>${item.title}</h4>
+                            <small>${item.category}</small>
+                        </div>
+                    `;
+                    
+                    div.onclick = () => openLightbox(item);
+                    grid.appendChild(div);
+                });
+            } catch(e) {
+                console.error('Error fetching gallery:', e);
+            }
+        }
+
+        const lightbox = document.getElementById('lightbox');
+        const container = document.getElementById('lightboxContainer');
+
+        function openLightbox(item) {
+            container.innerHTML = item.type === 'video'
+                ? `<video src="${item.path}" controls autoplay class="lightbox-content"></video>`
+                : `<img src="${item.path}" alt="${item.title}" class="lightbox-content">`;
+            lightbox.classList.add('active');
+        }
+
+        function closeLightbox() {
+            lightbox.classList.remove('active');
+            container.innerHTML = '';
+        }
+
+        // Initialize
+        fetchGallery();
+    </script>
+</body>
+</html>
